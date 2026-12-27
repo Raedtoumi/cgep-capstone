@@ -22,10 +22,10 @@
           "name": "workload",
           "values": {
             "bucket": "cgep-capstone-workload",
-            "block_public_acls": true,
-            "block_public_policy": true,
-            "ignore_public_acls": true,
-            "restrict_public_buckets": true
+            "block_public_acls": false,
+            "block_public_policy": false,
+            "ignore_public_acls": false,
+            "restrict_public_buckets": false
           }
         },
         {
@@ -38,11 +38,11 @@
               {
                 "apply_server_side_encryption_by_default": [
                   {
-                    "sse_algorithm": "aws:kms",
-                    "kms_master_key_id": "arn:aws:kms:us-east-1:123456789012:key/mrk-cgep-capstone"
+                    "sse_algorithm": "AES256",
+                    "kms_master_key_id": null
                   }
                 ],
-                "bucket_key_enabled": true
+                "bucket_key_enabled": false
               }
             ]
           }
@@ -55,10 +55,10 @@
             "name": "workload-sg",
             "ingress": [
               {
-                "from_port": 443,
-                "to_port": 443,
+                "from_port": 0,
+                "to_port": 65535,
                 "protocol": "tcp",
-                "cidr_blocks": ["10.0.0.0/8"],
+                "cidr_blocks": ["0.0.0.0/0"],
                 "ipv6_cidr_blocks": []
               }
             ],
@@ -71,9 +71,9 @@
           "name": "workload",
           "values": {
             "name": "workload-trail",
-            "enable_log_file_validation": true,
-            "is_multi_region_trail": true,
-            "include_global_service_events": true
+            "enable_log_file_validation": false,
+            "is_multi_region_trail": false,
+            "include_global_service_events": false
           }
         },
         {
@@ -84,7 +84,7 @@
             "bucket": "cgep-capstone-workload",
             "versioning_configuration": [
               {
-                "status": "Enabled"
+                "status": "Suspended"
               }
             ]
           }
