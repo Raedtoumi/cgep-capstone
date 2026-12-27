@@ -12,10 +12,10 @@ provider "aws" {
   region = var.aws_region
   default_tags {
     tags = {
-      managed_by         = "terraform"
-      project            = "cgep-capstone"
-      compliance_scope   = "soc2-tsc"
-      environment        = var.environment
+      managed_by       = "terraform"
+      project          = "cgep-capstone"
+      compliance_scope = "soc2-tsc"
+      environment      = var.environment
     }
   }
 }
@@ -31,18 +31,18 @@ resource "aws_kms_key" "vault" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "Enable IAM User Permissions"
-        Effect = "Allow"
+        Sid       = "Enable IAM User Permissions"
+        Effect    = "Allow"
         Principal = { AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root" }
-        Action   = "kms:*"
-        Resource = "*"
+        Action    = "kms:*"
+        Resource  = "*"
       },
       {
-        Sid    = "Allow CloudTrail to use this key"
-        Effect = "Allow"
+        Sid       = "Allow CloudTrail to use this key"
+        Effect    = "Allow"
         Principal = { Service = "cloudtrail.amazonaws.com" }
-        Action   = ["kms:GenerateDataKey*", "kms:Decrypt"]
-        Resource = "*"
+        Action    = ["kms:GenerateDataKey*", "kms:Decrypt"]
+        Resource  = "*"
       }
     ]
   })
@@ -131,18 +131,18 @@ resource "aws_s3_bucket_policy" "trail_logs" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "AWSCloudTrailAclCheck"
-        Effect = "Allow"
+        Sid       = "AWSCloudTrailAclCheck"
+        Effect    = "Allow"
         Principal = { Service = "cloudtrail.amazonaws.com" }
-        Action   = "s3:GetBucketAcl"
-        Resource = aws_s3_bucket.trail_logs.arn
+        Action    = "s3:GetBucketAcl"
+        Resource  = aws_s3_bucket.trail_logs.arn
       },
       {
-        Sid    = "AWSCloudTrailWrite"
-        Effect = "Allow"
+        Sid       = "AWSCloudTrailWrite"
+        Effect    = "Allow"
         Principal = { Service = "cloudtrail.amazonaws.com" }
-        Action   = "s3:PutObject"
-        Resource = "${aws_s3_bucket.trail_logs.arn}/AWSLogs/${data.aws_caller_identity.current.account_id}/*"
+        Action    = "s3:PutObject"
+        Resource  = "${aws_s3_bucket.trail_logs.arn}/AWSLogs/${data.aws_caller_identity.current.account_id}/*"
         Condition = {
           StringEquals = { "s3:x-amz-acl" = "bucket-owner-full-control" }
         }

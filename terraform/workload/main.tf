@@ -12,10 +12,10 @@ provider "aws" {
   region = var.aws_region
   default_tags {
     tags = {
-      managed_by       = "terraform"
-      project          = "cgep-capstone"
-      compliance_scope = "soc2-tsc"
-      environment      = var.environment
+      managed_by          = "terraform"
+      project             = "cgep-capstone"
+      compliance_scope    = "soc2-tsc"
+      environment         = var.environment
       data_classification = var.data_classification
     }
   }
