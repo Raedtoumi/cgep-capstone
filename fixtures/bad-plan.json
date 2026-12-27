@@ -1,0 +1,78 @@
+{
+  "planned_values": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "aws_s3_bucket.workload",
+          "type": "aws_s3_bucket",
+          "name": "workload",
+          "values": {
+            "bucket": "cgep-capstone-workload",
+            "tags": {}
+          }
+        },
+        {
+          "address": "aws_s3_bucket_public_access_block.workload",
+          "type": "aws_s3_bucket_public_access_block",
+          "name": "workload",
+          "values": {
+            "bucket": "cgep-capstone-workload",
+            "block_public_acls": false,
+            "block_public_policy": false,
+            "ignore_public_acls": false,
+            "restrict_public_buckets": false
+          }
+        },
+        {
+          "address": "aws_security_group.workload",
+          "type": "aws_security_group",
+          "name": "workload",
+          "values": {
+            "name": "workload-sg",
+            "ingress": [
+              {
+                "from_port": 22,
+                "to_port": 22,
+                "protocol": "tcp",
+                "cidr_blocks": ["0.0.0.0/0"],
+                "ipv6_cidr_blocks": []
+              },
+              {
+                "from_port": 3389,
+                "to_port": 3389,
+                "protocol": "tcp",
+                "cidr_blocks": ["0.0.0.0/0"],
+                "ipv6_cidr_blocks": []
+              }
+            ],
+            "egress": []
+          }
+        },
+        {
+          "address": "aws_cloudtrail.workload",
+          "type": "aws_cloudtrail",
+          "name": "workload",
+          "values": {
+            "name": "workload-trail",
+            "enable_log_file_validation": false,
+            "is_multi_region_trail": false,
+            "include_global_service_events": false
+          }
+        },
+        {
+          "address": "aws_s3_bucket_versioning.workload",
+          "type": "aws_s3_bucket_versioning",
+          "name": "workload",
+          "values": {
+            "bucket": "cgep-capstone-workload",
+            "versioning_configuration": [
+              {
+                "status": "Suspended"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

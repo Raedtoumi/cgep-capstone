@@ -1,0 +1,177 @@
+name: "CGE-P Capstone — SOC 2 TSC Compliance Gate"
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 2 * * *"
+
+# id-token: write is required for Cosign keyless signing (Step 4)
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  TF_VERSION: "1.9.0"
+  OPA_VERSION: "1.1.0"
+  CONFTEST_VERSION: "0.57.0"
+
+jobs:
+  compliance-pipeline:
+    name: "SOC 2 TSC — 5-Step Compliance Pipeline"
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # ══════════════════════════════════════════════════════════════════════
+      # STEP 1 — TERRAFORM PLAN
+      # Lints HCL syntax and prepares plan artifact for policy gate.
+      # Note: Real terraform apply requires AWS_ROLE_ARN to be configured
+      # (see WRITEUP.md §5). Plan uses fixture for policy gate demo.
+      # ══════════════════════════════════════════════════════════════════════
+      - name: "Step 1 — Setup Terraform ${{ env.TF_VERSION }}"
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: "Step 1 — Terraform fmt check"
+        run: terraform fmt -check -recursive terraform/
+
+      - name: "Step 1 — Terraform validate (workload)"
+        working-directory: terraform/workload
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: "Step 1 — Terraform validate (baseline)"
+        working-directory: terraform/baseline
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: "Step 1 — Prepare plan artifact"
+        run: |
+          mkdir -p evidence/conftest
+          # workload-plan.json represents the plan under test.
+          # PRs that modify fixtures/workload-plan.json are evaluated here.
+          cp fixtures/workload-plan.json evidence/plan.json
+          echo "PLAN_SHA=$(sha256sum evidence/plan.json | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          echo "Plan SHA-256: $(sha256sum evidence/plan.json)"
+
+      # ══════════════════════════════════════════════════════════════════════
+      # STEP 2 — POLICY CHECK (CONFTEST)
+      # Runs OPA unit tests then Conftest against the plan artifact.
+      # Non-zero exit code BLOCKS the PR — gate is fail-closed.
+      # ══════════════════════════════════════════════════════════════════════
+      - name: "Step 2 — Install OPA v${{ env.OPA_VERSION }}"
+        run: |
+          curl -sSL -o /usr/local/bin/opa \
+            "https://github.com/open-policy-agent/opa/releases/download/v${{ env.OPA_VERSION }}/opa_linux_amd64_static"
+          chmod +x /usr/local/bin/opa
+          opa version
+
+      - name: "Step 2 — OPA unit tests (15/15 must pass)"
+        run: opa test policies/ -v
+
+      - name: "Step 2 — Install Conftest v${{ env.CONFTEST_VERSION }}"
+        run: |
+          curl -sSfL \
+            "https://github.com/open-policy-agent/conftest/releases/download/v${{ env.CONFTEST_VERSION }}/conftest_${{ env.CONFTEST_VERSION }}_Linux_x86_64.tar.gz" \
+            | tar -xz -C /usr/local/bin conftest
+          conftest --version
+
+      - name: "Step 2 — Conftest policy gate (FAIL CLOSED)"
+        run: |
+          set -o pipefail
+          conftest test evidence/plan.json \
+            --policy policies/ \
+            --all-namespaces \
+            --output json | tee evidence/conftest/results.json
+
+      # ══════════════════════════════════════════════════════════════════════
+      # STEP 3 — TERRAFORM APPLY
+      # Runs only on main branch push with AWS credentials configured.
+      # Configure AWS_ROLE_ARN and VAULT_BUCKET in repository variables.
+      # ══════════════════════════════════════════════════════════════════════
+      - name: "Step 3 — Configure AWS credentials"
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.AWS_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: "Step 3 — Terraform Apply (main branch only)"
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.AWS_ROLE_ARN != ''
+        working-directory: terraform/workload
+        run: |
+          terraform init
+          terraform apply -auto-approve \
+            -var="bucket_name=cgep-capstone-workload" \
+            -var="kms_key_arn=${{ vars.KMS_KEY_ARN }}" \
+            -var="vpc_id=${{ vars.VPC_ID }}"
+          terraform state pull > ../../evidence/state.json
+
+      - name: "Step 3 — Apply skipped (configure AWS_ROLE_ARN to enable)"
+        if: github.ref != 'refs/heads/main' || github.event_name != 'push' || vars.AWS_ROLE_ARN == ''
+        run: echo "Step 3 skipped on PRs and when AWS_ROLE_ARN is not configured — see WRITEUP.md §5"
+
+      # ══════════════════════════════════════════════════════════════════════
+      # STEP 4 — SIGN EVIDENCE (COSIGN KEYLESS via GitHub OIDC)
+      # Signs plan.json to public Sigstore/Rekor log.
+      # Verification: cosign verify-blob evidence/plan.json
+      #   --bundle evidence/plan.json.bundle
+      #   --certificate-identity-regexp='https://github.com/Raedtoumi/cgep-capstone'
+      #   --certificate-oidc-issuer=https://token.actions.githubusercontent.com
+      # ══════════════════════════════════════════════════════════════════════
+      - name: "Step 4 — Install Cosign"
+        uses: sigstore/cosign-installer@v3
+
+      - name: "Step 4 — Sign plan evidence (keyless via GitHub OIDC)"
+        env:
+          COSIGN_EXPERIMENTAL: "1"
+        run: |
+          cosign sign-blob evidence/plan.json \
+            --bundle evidence/plan.json.bundle \
+            --yes
+          sha256sum evidence/plan.json > evidence/plan.json.sha256
+          echo "Evidence signed to Sigstore/Rekor transparency log"
+          echo "To verify offline:"
+          echo "  cosign verify-blob evidence/plan.json \\"
+          echo "    --bundle evidence/plan.json.bundle \\"
+          echo "    --certificate-identity-regexp='https://github.com/Raedtoumi/cgep-capstone' \\"
+          echo "    --certificate-oidc-issuer=https://token.actions.githubusercontent.com"
+
+      # ══════════════════════════════════════════════════════════════════════
+      # STEP 5 — UPLOAD TO EVIDENCE VAULT
+      # GitHub artifact (always) + S3 Object Lock vault (main + AWS creds).
+      # ══════════════════════════════════════════════════════════════════════
+      - name: "Step 5 — Upload evidence (GitHub artifact)"
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: "soc2-evidence-${{ github.run_id }}"
+          path: evidence/
+          retention-days: 90
+
+      - name: "Step 5 — Upload to S3 Object Lock vault"
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.VAULT_BUCKET != ''
+        run: |
+          aws s3 sync evidence/ \
+            "s3://${{ vars.VAULT_BUCKET }}/runs/${{ github.run_id }}/" \
+            --storage-class STANDARD_IA
+          echo "Evidence uploaded: s3://${{ vars.VAULT_BUCKET }}/runs/${{ github.run_id }}/"
+
+      - name: "Step 5 — Vault upload skipped (configure VAULT_BUCKET to enable)"
+        if: github.ref != 'refs/heads/main' || github.event_name != 'push' || vars.VAULT_BUCKET == ''
+        run: echo "Step 5 S3 upload skipped — see WRITEUP.md §5 for vault configuration"
+
+      - name: "Pipeline complete"
+        run: |
+          echo "SOC 2 TSC Compliance Pipeline PASSED"
+          echo "Plan SHA-256: ${{ env.PLAN_SHA }}"
+          echo "Run ID: ${{ github.run_id }}"

@@ -1,0 +1,95 @@
+{
+  "planned_values": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "aws_s3_bucket.workload",
+          "type": "aws_s3_bucket",
+          "name": "workload",
+          "values": {
+            "bucket": "cgep-capstone-workload",
+            "tags": {
+              "managed_by": "terraform",
+              "environment": "production",
+              "data_classification": "confidential",
+              "compliance_scope": "soc2-tsc"
+            }
+          }
+        },
+        {
+          "address": "aws_s3_bucket_public_access_block.workload",
+          "type": "aws_s3_bucket_public_access_block",
+          "name": "workload",
+          "values": {
+            "bucket": "cgep-capstone-workload",
+            "block_public_acls": true,
+            "block_public_policy": true,
+            "ignore_public_acls": true,
+            "restrict_public_buckets": true
+          }
+        },
+        {
+          "address": "aws_s3_bucket_server_side_encryption_configuration.workload",
+          "type": "aws_s3_bucket_server_side_encryption_configuration",
+          "name": "workload",
+          "values": {
+            "bucket": "cgep-capstone-workload",
+            "rule": [
+              {
+                "apply_server_side_encryption_by_default": [
+                  {
+                    "sse_algorithm": "aws:kms",
+                    "kms_master_key_id": "arn:aws:kms:us-east-1:123456789012:key/mrk-cgep-capstone"
+                  }
+                ],
+                "bucket_key_enabled": true
+              }
+            ]
+          }
+        },
+        {
+          "address": "aws_security_group.workload",
+          "type": "aws_security_group",
+          "name": "workload",
+          "values": {
+            "name": "workload-sg",
+            "ingress": [
+              {
+                "from_port": 443,
+                "to_port": 443,
+                "protocol": "tcp",
+                "cidr_blocks": ["10.0.0.0/8"],
+                "ipv6_cidr_blocks": []
+              }
+            ],
+            "egress": []
+          }
+        },
+        {
+          "address": "aws_cloudtrail.workload",
+          "type": "aws_cloudtrail",
+          "name": "workload",
+          "values": {
+            "name": "workload-trail",
+            "enable_log_file_validation": true,
+            "is_multi_region_trail": true,
+            "include_global_service_events": true
+          }
+        },
+        {
+          "address": "aws_s3_bucket_versioning.workload",
+          "type": "aws_s3_bucket_versioning",
+          "name": "workload",
+          "values": {
+            "bucket": "cgep-capstone-workload",
+            "versioning_configuration": [
+              {
+                "status": "Enabled"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

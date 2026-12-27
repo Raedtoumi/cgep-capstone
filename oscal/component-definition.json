@@ -1,0 +1,191 @@
+{
+  "component-definition": {
+    "uuid": "7c3e9f1a-2b5d-4e8f-a0c6-9d2e4b7f3a1e",
+    "metadata": {
+      "title": "CGE-P Capstone — SOC 2 TSC Component Definition",
+      "last-modified": "2026-12-27T00:00:00Z",
+      "version": "1.0.0",
+      "oscal-version": "1.1.2",
+      "remarks": "OSCAL Component Definition for the CGE-P capstone portfolio. Framework: SOC 2 Trust Services Criteria (TSC) 2017, Security category. All five controls are implemented via Terraform and enforced by OPA/Conftest in the GitHub Actions pipeline.",
+      "parties": [
+        {
+          "uuid": "9b4f2e1a-6c3d-4a7e-b8f5-2d9e1c4a7b3f",
+          "type": "person",
+          "name": "Raed Toumi",
+          "remarks": "CGE-P capstone candidate and sole engineer"
+        }
+      ],
+      "responsible-parties": [
+        {
+          "role-id": "maintainer",
+          "party-uuids": ["9b4f2e1a-6c3d-4a7e-b8f5-2d9e1c4a7b3f"]
+        }
+      ]
+    },
+    "components": [
+      {
+        "uuid": "4a8d2e6b-9f1c-4a3e-8d5b-2f7e9c1a4d6b",
+        "type": "software",
+        "title": "CGE-P Capstone AWS Infrastructure",
+        "description": "AWS S3, KMS, CloudTrail, and VPC Security Group configuration. Baseline module provisions the evidence vault (S3 Object Lock + KMS CMK + CloudTrail). Workload module wraps the inherited non-compliant S3/SG with gap-closing controls.",
+        "purpose": "Demonstrates SOC 2 TSC 2017 Security criteria compliance via policy-enforced Terraform modules, automated Conftest gate, and Cosign-signed evidence in an Object Lock vault.",
+        "responsible-roles": [
+          {
+            "role-id": "maintainer",
+            "party-uuids": ["9b4f2e1a-6c3d-4a7e-b8f5-2d9e1c4a7b3f"]
+          }
+        ],
+        "props": [
+          {
+            "name": "policy-file",
+            "value": "policies/cc6_1_access.rego",
+            "remarks": "CC6.1 — Logical access control enforcement via OPA"
+          },
+          {
+            "name": "policy-file",
+            "value": "policies/cc6_6_network.rego",
+            "remarks": "CC6.6 — Network boundary protection enforcement via OPA"
+          },
+          {
+            "name": "policy-file",
+            "value": "policies/cc6_7_crypto.rego",
+            "remarks": "CC6.7 — Encryption enforcement via OPA"
+          },
+          {
+            "name": "policy-file",
+            "value": "policies/cc7_2_monitoring.rego",
+            "remarks": "CC7.2 — Monitoring enforcement via OPA"
+          },
+          {
+            "name": "policy-file",
+            "value": "policies/cc8_1_change.rego",
+            "remarks": "CC8.1 — Change management enforcement via OPA"
+          },
+          {
+            "name": "terraform-module",
+            "value": "terraform/baseline",
+            "remarks": "Baseline: KMS CMK + S3 Object Lock vault + CloudTrail"
+          },
+          {
+            "name": "terraform-module",
+            "value": "terraform/workload",
+            "remarks": "Workload: gap-closed S3 bucket + security group"
+          },
+          {
+            "name": "nist-crosswalk",
+            "value": "CC6.1 -> AC-3, CC6.6 -> SC-7, CC6.7 -> SC-28, CC7.2 -> AU-9, CC8.1 -> CM-6",
+            "remarks": "SOC 2 TSC to NIST 800-53 Rev5 crosswalk"
+          }
+        ],
+        "control-implementations": [
+          {
+            "uuid": "1f4e7a2d-5c8b-4e9f-a3d6-7b2e5c8f1a4d",
+            "source": "https://grcengclub.com/oscal/soc2-tsc-2017-catalog.json",
+            "description": "SOC 2 Trust Services Criteria 2017 — Security (CC) category. Five controls implemented and enforced automatically in CI/CD.",
+            "implemented-requirements": [
+              {
+                "uuid": "a2e9f4b1-7d3c-4a8e-9f2b-5e1c7a4d9f2e",
+                "control-id": "cc6.1",
+                "description": "Logical access is controlled by aws_s3_bucket_public_access_block with all four settings set to true (block_public_acls, block_public_policy, ignore_public_acls, restrict_public_buckets). An IAM bucket policy additionally enforces HTTPS-only access and denies unencrypted uploads. The OPA policy cc6_1_access.rego enforces these constraints at plan time, blocking any PR that weakens access controls.",
+                "links": [
+                  {
+                    "href": "https://github.com/Raedtoumi/cgep-capstone/blob/main/policies/cc6_1_access.rego",
+                    "rel": "policy-source"
+                  },
+                  {
+                    "href": "https://github.com/Raedtoumi/cgep-capstone/actions",
+                    "rel": "evidence"
+                  }
+                ]
+              },
+              {
+                "uuid": "b3f8e2a5-1c4d-4e9f-a7b2-6e3c8f1a5d9b",
+                "control-id": "cc6.6",
+                "description": "Network boundaries are enforced by aws_security_group ingress rules restricted to trusted CIDR blocks (10.0.0.0/8). Variable validation blocks reject 0.0.0.0/0 at Terraform apply time. The OPA policy cc6_6_network.rego additionally blocks any plan that exposes 0.0.0.0/0 or ::/0 on any port.",
+                "links": [
+                  {
+                    "href": "https://github.com/Raedtoumi/cgep-capstone/blob/main/policies/cc6_6_network.rego",
+                    "rel": "policy-source"
+                  },
+                  {
+                    "href": "https://github.com/Raedtoumi/cgep-capstone/actions",
+                    "rel": "evidence"
+                  }
+                ]
+              },
+              {
+                "uuid": "c4a9f3b6-2d5e-4f8a-b1c7-7e4d9f2b6c1a",
+                "control-id": "cc6.7",
+                "description": "Data at rest is encrypted using aws_s3_bucket_server_side_encryption_configuration with sse_algorithm=aws:kms and a customer-managed KMS key (CMK). The CMK has automatic rotation enabled. The OPA policy cc6_7_crypto.rego rejects any plan using AES256 or a null KMS key ID.",
+                "links": [
+                  {
+                    "href": "https://github.com/Raedtoumi/cgep-capstone/blob/main/policies/cc6_7_crypto.rego",
+                    "rel": "policy-source"
+                  },
+                  {
+                    "href": "https://github.com/Raedtoumi/cgep-capstone/actions",
+                    "rel": "evidence"
+                  }
+                ]
+              },
+              {
+                "uuid": "d5b0e4c7-3e6f-4a9b-c2d8-8f5e0a3c7d2b",
+                "control-id": "cc7.2",
+                "description": "System monitoring is provided by aws_cloudtrail configured with enable_log_file_validation=true, is_multi_region_trail=true, and include_global_service_events=true. This ensures tamper-evident, region-wide audit coverage. The OPA policy cc7_2_monitoring.rego enforces all three settings at plan time.",
+                "links": [
+                  {
+                    "href": "https://github.com/Raedtoumi/cgep-capstone/blob/main/policies/cc7_2_monitoring.rego",
+                    "rel": "policy-source"
+                  },
+                  {
+                    "href": "https://github.com/Raedtoumi/cgep-capstone/actions",
+                    "rel": "evidence"
+                  }
+                ]
+              },
+              {
+                "uuid": "e6c1f5d8-4f7a-4b0c-d3e9-9a6f1b4d8e3c",
+                "control-id": "cc8.1",
+                "description": "Change management is enforced by aws_s3_bucket_versioning with status=Enabled, providing complete object history. The evidence vault uses S3 Object Lock in COMPLIANCE mode (365-day retention) to prevent evidence tampering. The OPA policy cc8_1_change.rego blocks any plan with Suspended or missing versioning.",
+                "links": [
+                  {
+                    "href": "https://github.com/Raedtoumi/cgep-capstone/blob/main/policies/cc8_1_change.rego",
+                    "rel": "policy-source"
+                  },
+                  {
+                    "href": "https://github.com/Raedtoumi/cgep-capstone/actions",
+                    "rel": "evidence"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "back-matter": {
+      "resources": [
+        {
+          "uuid": "f7d2a6e9-5b8c-4c1d-e4f0-0b7a2c5e9f4d",
+          "title": "GitHub Actions CI Evidence",
+          "description": "All pipeline runs produce a Cosign-signed evidence bundle uploaded as a GitHub artifact. Each bundle contains plan.json, plan.json.bundle (Cosign signature), plan.json.sha256 (integrity), and conftest/results.json (policy gate output).",
+          "rlinks": [
+            {
+              "href": "https://github.com/Raedtoumi/cgep-capstone/actions"
+            }
+          ]
+        },
+        {
+          "uuid": "08e3b7f0-6c9d-4d2e-f5a1-1c8b3d6f0a5e",
+          "title": "SOC 2 TSC 2017 Trust Services Criteria",
+          "description": "AICPA Trust Services Criteria (Security, Availability, Processing Integrity, Confidentiality, Privacy) — the declared primary framework for this capstone.",
+          "rlinks": [
+            {
+              "href": "https://www.aicpa.org/resources/download/2017-trust-services-criteria"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
