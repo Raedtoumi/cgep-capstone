@@ -1,0 +1,6 @@
+# CGE-P Capstone CODEOWNERS
+# All policy changes require review from the security team
+* @Raedtoumi
+/policies/ @Raedtoumi
+/terraform/ @Raedtoumi
+/oscal/ @Raedtoumi
